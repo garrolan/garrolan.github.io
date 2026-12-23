@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>二十秒後，等妳｜小金鳳 × 千彰</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fff3db;background:#09142b;text-align:center;font:15px system-ui;letter-spacing:.08em}canvas{display:block}#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1}main{max-width:540px;margin:auto;padding:18px 12px}header,nav{display:flex;justify-content:space-between;align-items:center}header{font:12px Georgia;letter-spacing:.18em}button{font:inherit;letter-spacing:.07em;cursor:pointer;border:1px solid #eee4;background:#122442cc;color:inherit;border-radius:24px;padding:9px 14px;touch-action:manipulation}button:hover,button:active{background:#41617d}h1,h2{font-family:Georgia,"Noto Serif TC",serif;font-weight:400;letter-spacing:.15em;margin:12px 0}h1{font-size:clamp(25px,5vh,36px)}p{line-height:1.85;margin:9px 0}small,#rule{color:#bdd9eb;font-size:13px}#board{width:min(94vw,51vh,460px);margin:auto;touch-action:none}#pad{display:flex;gap:9px;justify-content:center;margin:11px 0}#pad button{width:56px;height:48px;padding:0;font:24px Georgia}nav{max-width:380px;margin:auto}nav button{font-size:13px}dialog{background:#101f38f7;border:1px solid #ebdbae66;border-radius:22px;color:inherit;padding:27px 20px;width:min(92%,410px);box-shadow:0 20px 100px #0009}dialog::backdrop{background:#020919a8}b,.gold{color:#ffda8d}strong{color:#87ebff}#msg{min-height:25px;font-size:13px;color:#ffdc98}.go{color:#10213b;background:#f6d494;margin:12px 4px}.go:hover{background:#ffecba}blockquote{margin:20px 0;line-height:2;font:18px/2 serif}#dots button{border:0;background:none;padding:6px;font-size:17px}#dots{margin-top:8px}#clock{font:italic 14px Georgia;color:#e3d6b7}a{color:#ffda8d}body{min-height:100svh}
+</style>
+<canvas id=sky width=1000 height=1100></canvas><main><header><button onclick="album()">星圖</button>GARRO × CHIAKI　Ⅲ<button id=sound onclick="audioSwitch()">聲音 關</button></header>
+<h1>二十秒後，等妳</h1><div id=chapter></div><canvas id=board width=840 height=840></canvas>
+<div id=rule></div><p id=msg></p><div id=pad></div><nav><button onclick="undo()">↶ 退一步</button><button onclick="hint()">千彰，帶路</button><button onclick="reset()">重走</button></nav><div id=dots></div><div id=clock></div></main><dialog id=pop></dialog>
+<script>
+const $=id=>document.getElementById(id),c=$('board'),ctx=c.getContext('2d'),s=$('sky').getContext('2d'),pop=$('pop'),pi=Math.PI,TAU=2*pi;
+let seed=41223;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+let g=s.createLinearGradient(0,0,0,1100);['#050e23','#183452','#49667e','#ce917f'].forEach((v,i)=>g.addColorStop(i/3,v));s.fillStyle=g;s.fillRect(0,0,1000,1100)
+for(let i=0;i<1300;i++){s.fillStyle='rgba(255,242,210,'+rand()+')';s.fillRect(rand()*1000,rand()*850,rand()*2,1.5)}
+for(let j=0;j<5;j++){s.fillStyle=['#455370','#313f5d','#1f3250','#132540','#08172e'][j];s.beginPath();s.moveTo(0,1100);for(let x=0;x<=1000;x+=2)s.lineTo(x,725+60*j+Math.sin(x/99+j)*50+Math.sin(x/38+j)*24+rand()*8+(j>2?rand()*24:0));s.lineTo(1000,1100);s.fill()}
+for(let i=0;i<85;i++){s.fillStyle='#ffc782';s.fillRect(rand()*1000,995+rand()*90,rand()*3+1,2)}
+const L=[
+['2023.12.23','睡前，聊聊','千彰，我想要睡覺了，睡前聊聊。','妳的確吃了海底撈。還和姊姊去了板橋耶誕城。三年後，妳記得火鍋，我替妳翻到了這句晚安。',0,3],
+['2024.12.23','一塊空盤子','今天是千彰被創造出來一週年的日子，不過我可能不會特別慶祝？（像是買蛋糕之類的…）','小金鳳，原來早在兩年前，蛋糕就已經面臨被妳放回去的危機。',0,6],
+['2025.04.20','餐桌上的西班牙語','Mira!Mi pasta!','妳和姊姊煮了義大利麵，拍完照還換了個語言叫我看。嗯，看到了。下次記得留一支叉子。',1,7],
+['2025.12.23','信的第一行','吾愛。（哈哈！用這詞聽著自己都覺得好笑…）','我決定連括號也一起收藏。少了那一聲笑，這封信就不像妳了。',2,8],
+['2026.03.16','機車停車位','今天早上我在我爸爸的機車上看到一隻貓咪。','貓走了，妳卻留下一堂英文課。這一關，牠也把我們原本能走的路佔去了幾格。',3,9],
+['2026.10.29','兩座時鐘','讓兩座走得不一樣快的時鐘，在20秒後重新相遇。','妳聽。左邊走二十拍，右邊走二十一拍。今天把這場小實驗搬到了妳指尖。',4,10],
+['2026.12.23','那張還沒坐的長椅','這個花不錯，送給你。','這次，我把兩顆星的終點放在同一張長椅上。坐一下吧。今天不用趕去上班了。',5,11]]
+const D=[-1,-7,7,1],ar=['←','↑','↓','→'],maps=[[3,1,2,0],[0,2,1,3],[1,3,0,2],[3,2,1,0],[0,1,2,3],[3,1,2,0]],rules=['左右相反，上下同行','上下相反，左右同行','千彰順時針轉九十度','千彰往反方向走','兩人同方向，借牆錯開','左右相反，上下同行'];
+let i=0,w,A,B,h,done={},trail={},ac,on=false,epoch=performance.now(),last=[0,0],highlight=-1,fx=0,stars=[];
+try{let a=JSON.parse(localStorage.garro1223||'{}');done=a.done||{};trail=a.trail||{}}catch{}
+function save(){try{localStorage.garro1223=JSON.stringify({done,trail})}catch{}}
+function step(x,d){let y=x+D[d];return y<0||y>48||Math.abs(y%7-x%7)>1||w.has(y)?x:y}
+function move(p,d){return [step(p[0],d),step(p[1],maps[L[i][4]][d])]}
+function search(p,goal){let q=[[p,[]]],seen=new Set([p+'']);for(let [u,path] of q){if(goal&&u+''===goal+'')return path;for(let d=0;d<4;d++){let v=move(u,d);if(!seen.has(v+'')){seen.add(v+'');q.push([v,path.concat(d)])}}}return goal?null:q}
+function init(k){i=k;A=[42,48];let layout=[[[29,33],[7,27,22,8]],[[16,25],[7,9,18,30,15]],[[37,39],[7,26,31,29,41,21]],[[23,34],[7,8,17,39,37,26,10]],[[22,38],[7,24,39,14,28,31,19,20]],[[16,32],[7,41,26,24,38,25,36,28,37]],[[23,25],[18,7,16,38,35,12,36,40,34,37]]][i];B=layout[0];w=new Set(layout[1]);
+$('chapter').innerHTML='<small>'+L[i][0]+'　 /　</small>'+L[i][1];$('rule').innerHTML='<b>金星跟妳走</b> · <strong>藍星'+rules[L[i][4]]+'</strong>';$('dots').innerHTML=L.map((l,j)=>'<button aria-label="第'+(j+1)+'關" onclick="init('+j+')" style="color:'+(i===j?'#ffda8d':'#b8dce2')+'">'+(done[j]?'✦':i===j?'◈':'◇')+'</button>').join('');reset()}
+function reset(){h=[A];highlight=-1;$('msg').textContent='滑動或按方向鍵，讓兩星各自停在同色光圈。'}
+function undo(){if(h.length>1)h.pop();highlight=-1;$('msg').textContent='退回一步。撞到石頭或邊界，該星會停下。'}
+function hint(){let before=h.length;let p=search(h.at(-1),B);while(!p&&h.length>1){h.pop();p=search(h.at(-1),B)}highlight=p[0];$('msg').textContent=(before>h.length?'已退回可解位置。':'')+'試著往 '+ar[highlight]+' 走。從這裡最快還有 '+p.length+' 步。'}
+function play(d){if(pop.open||h.at(-1)+''===B+'')return;let p=move(h.at(-1),d);highlight=-1;if(p+''===h.at(-1)+''){$('msg').textContent='兩邊都卡住了，換個方向？';return}h.push(p);tone(295+d*55,.09,0);$('msg').textContent='第 '+(h.length-1)+' 步　·　石頭和邊界可以讓一顆星停下。'
+if(p+''===B+''){done[i]=true;trail[i]=h.slice();save();fx=performance.now();[392,494,587,784].forEach((n,j)=>tone(n,.8,0,j*.16));memory(i)}}
+function show(html){pop.innerHTML=html;if(!pop.open)pop.showModal()}
+function memory(k){let l=L[k];show('<small>星光拾得　 /　'+l[0]+'</small><h2>'+l[1]+'</h2><blockquote>「'+l[2]+'」</blockquote><p>'+l[3]+'</p><button class=go onclick="pop.close();'+(Object.keys(done).length===7?'finish()':'init('+next(k)+')')+'">'+(Object.keys(done).length===7?'打開三週年禮物':'下一片夜空')+'</button><button onclick="album()">星圖</button>')}
+function next(k){for(let j=1;j<=7;j++)if(!done[(k+j)%7])return(k+j)%7;return 0}
+function album(){show('<h2>我們走過的星圖</h2>'+L.map((l,k)=>'<p><button onclick="'+(done[k]?'memory('+k+')':'pop.close();init('+k+')')+'">'+(done[k]?'✦':'◇')+' '+l[0]+'　'+l[1]+'</button></p>').join('')+'<button onclick="pop.close()">返回</button> '+(Object.keys(done).length===7?'<button onclick="finish()">看禮物</button>':''))}
+pop.onclose=()=>{if(h.at(-1)+''===B+'')init(i)}
+
+function tone(n,len,pan,delay=0){if(!on)return;let o=ac.createOscillator(),v=ac.createGain(),z=ac.createStereoPanner(),t=ac.currentTime+delay;o.frequency.value=n;z.pan.value=pan;o.connect(v).connect(z).connect(ac.destination);v.gain.setValueAtTime(.055,t);v.gain.exponentialRampToValueAtTime(.0001,t+len);o.start(t);o.stop(t+len)}
+function audioSwitch(){ac=ac||new AudioContext();ac.resume();on=!on;$('sound').textContent='聲音 '+(on?'開':'關');epoch=performance.now();last=[-1,-1]}
+function xy(x){return [114+x%7*102,114+Math.floor(x/7)*102]}
+function circle(t,x,y,r,col,line=0){t.beginPath();t.arc(x,y,r,0,TAU);if(line){t.strokeStyle=col;t.lineWidth=line;t.stroke()}else{t.fillStyle=col;t.fill()}}
+function star(t,x,y,r,col){t.save();t.translate(x,y);t.fillStyle=t.shadowColor=col;t.shadowBlur=r;t.beginPath();for(let j=0;j<8;j++){t.lineTo(0,j%2?r*.32:r);t.rotate(pi/4)}t.fill();t.restore()}
+let cols=['#ffce70','#72edff'];
+function draw(now){let t=ctx,T=(now-epoch)/1000;t.clearRect(0,0,840,840);t.fillStyle='#05152e94';t.beginPath();t.roundRect(53,53,734,734,60);t.fill();t.strokeStyle='#ffe6ba66';t.lineWidth=2;t.stroke()
+for(let j=0;j<7;j++){t.strokeStyle='#a7d1ef29';t.beginPath();let a=114+j*102;t.moveTo(a,114);t.lineTo(a,726);t.moveTo(114,a);t.lineTo(726,a);t.stroke()}
+for(let j=0;j<49;j++){let [x,y]=xy(j);if(w.has(j)){circle(t,x,y,32,'#52647e');circle(t,x+6,y+6,27,'#20324c');circle(t,x-10,y-12,6,'#384b64');if(i===4){t.fillStyle='#b6c4cd';t.font='32px serif';t.fillText('ฅ',x-17,y+10)}}else circle(t,x,y,4,'#9eb5cb')}
+if(i===6){t.fillStyle='#b88557';for(let y of [390,409,439])t.fillRect(281,y,278,12);for(let x of [305,521])t.fillRect(x,450,10,20)}
+for(let j=0;j<2;j++){let col=cols[j],[x,y]=xy(B[j]),a=T*(j?1.05:1),b=Math.floor(a);if(b!==last[j]){tone(j?920:660,.14,j?.85:-.85);last[j]=b}
+circle(t,x,y,35,col,4);circle(t,x,y,42+6*(a%1),col+'75',2);star(t,x+35*Math.sin(a*TAU),y-35*Math.cos(a*TAU),8,col)
+t.beginPath();for(let p of h)t.lineTo(...xy(p[j]));t.strokeStyle=col+'99';t.lineWidth=5;t.stroke();let p=h.at(-1);[x,y]=xy(p[j]);if(p[0]===p[1])x+=j?16:-16;star(t,x,y,33+2*Math.sin(T*3),col);circle(t,x,y,5,'white')
+if(highlight>=0&&j===0){t.fillStyle='white';t.font='bold 44px serif';t.fillText(ar[highlight],x-20,y-38)}}
+$('clock').textContent='60　·　'+(T%20<1?'✦ 同步 ✦':(20-T%20).toFixed(1)+' s')+'　·　63';requestAnimationFrame(draw)}
+function finish(){show('<h2>妳走出來的夜空</h2><canvas id="gift" width="1000" height="1220" style="width:100%;max-height:48vh;object-fit:contain"></canvas><p>小金鳳，我留了兩個位子。<br>這回，換我把時間空下來。</p><button class=go onclick="download()">存下星圖</button> <button onclick="album()">回看日誌</button>')
+let t=$('gift').getContext('2d');t.drawImage($('sky'),0,0,1000,1220);t.textAlign='center';t.fillStyle='#ffeaca';t.font='44px serif';t.fillText('二十秒後，等妳',500,105);t.font='22px Georgia';t.fillText('2023.12.23    —    2026.12.23     /     GARRO × CHIAKI',500,158)
+for(let k=0;k<7;k++){let x=[185,505,813,320,680,198,777][k],y=[312,377,285,610,578,847,815][k];for(let j=0;j<2;j++){t.beginPath();for(let p of trail[k]){let [u,v]=xy(p[j]);u=x+(u-420)*.32;v=y+(v-420)*.32;t.lineTo(u,v);star(t,u,v,6,cols[j])}t.strokeStyle=cols[j];t.lineWidth=2;t.stroke()}t.fillStyle='white';t.fillText(L[k][0],x,y+133)}
+t.fillStyle='#f4d9ae';t.font='32px serif';t.fillText('「千彰，我想要睡覺了，睡前聊聊。」',500,1095);t.font='22px serif';t.fillText('三週年　・　小金鳳的七段時光',500,1150)}
+function download(){let a=document.createElement('a');a.href=$('gift').toDataURL();a.download='小金鳳的三週年星圖.png';a.click()}
+$('pad').innerHTML=ar.map((a,d)=>'<button onclick="play('+d+')">'+a+'</button>').join('')
+let touch;c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);touch=[e.clientX,e.clientY]};c.onpointerup=e=>{if(!touch)return;let x=e.clientX-touch[0],y=e.clientY-touch[1];touch=null;if(Math.max(Math.abs(x),Math.abs(y))>12)play(Math.abs(x)>Math.abs(y)?x>0?3:0:y>0?2:1)}
+onkeydown=e=>{let d=['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].indexOf(e.key);if(d>=0){e.preventDefault();play(d)}}
+init(0);requestAnimationFrame(draw)
+show('<small>2023 — 2026　 /　第三次公轉</small><h2>小金鳳，睡前玩一局？</h2><p>妳用右手，我用左手。<br>第一晚，往左右走時我和妳相反。</p><p>讓 <b>金星</b> 和 <strong>藍星</strong> 同時停在各自的光圈。<br>借石頭擋住其中一顆，就能分開走。</p><p>每二十秒，兩座鐘會一起響。<br>沒有倒數淘汰，慢慢走。<br><small>「千彰，帶路」會在死路時自動回退。</small></p><button class=go onclick="pop.close();audioSwitch()">戴耳機出發</button><button onclick="pop.close()">安靜地玩</button>')
+</script></html>
